@@ -233,6 +233,8 @@ When available, plain output includes a `Dependencies` section with slow non-pri
 
 ## Release
 
+Run `make release-check-ci` on macOS to reproduce the GitHub check. It builds and verifies the version in the first changelog entry, even if that version is already tagged. A new release requires a matching, unused version.
+
 Follow the [release readiness checklist](docs/release-readiness.md) from a clean checkout. Check the candidate and inspect the dry run before approving publication.
 
 ```sh

@@ -31,13 +31,15 @@ python3 ./scripts/docs-contract-check.py
 echo "[docs-check] checking CLI help snapshots"
 ./scripts/check-help.sh
 
-for target in release-check release-dry-run release; do
+for target in release-check release-check-ci release-dry-run release; do
   if ! grep -qE "^${target}:" Makefile; then
     err "Makefile missing target: $target"
   fi
 done
 
 echo "[docs-check] validating release command references"
+grep -Fq "make release-check-ci" README.md || err "README missing make release-check-ci usage"
+grep -Eq '^[[:space:]]+run: make release-check-ci$' .github/workflows/release-check.yml || err "release workflow must run make release-check-ci"
 grep -Fq "make release-check VERSION=vX.Y.Z" README.md || err "README missing make release-check usage"
 grep -Fq "make release-dry-run VERSION=vX.Y.Z" README.md || err "README missing make release-dry-run usage"
 grep -Fq "make release VERSION=vX.Y.Z" README.md || err "README missing make release usage"

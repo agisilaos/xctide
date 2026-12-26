@@ -13,13 +13,12 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
 fi
 
 if [[ $# -ne 1 ]]; then
-  echo "usage: scripts/release-check.sh vX.Y.Z" >&2
+  echo "usage: scripts/release-check.sh vX.Y.Z | --ci" >&2
   exit 2
 fi
 
-version="$1"
-if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  die "version must match vX.Y.Z (got: $version)"
+if [[ "$1" != --ci && ! "$1" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  die "version must match vX.Y.Z (got: $1)"
 fi
 
 for tool in go git python3; do
@@ -30,10 +29,6 @@ git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "not inside a git wor
 git diff --quiet || die "working tree has unstaged changes"
 git diff --cached --quiet || die "index has staged changes"
 
-if git rev-parse "$version" >/dev/null 2>&1; then
-  die "tag already exists: $version"
-fi
-
 [[ -f README.md ]] || die "README.md not found"
 [[ -f CHANGELOG.md ]] || die "CHANGELOG.md not found"
 
@@ -41,12 +36,21 @@ if grep -qE '^## \[Unreleased\]' CHANGELOG.md; then
   die "CHANGELOG.md must not contain ## [Unreleased]"
 fi
 
-first_release_heading="$(grep -m1 -E '^## \[v[0-9]+\.[0-9]+\.[0-9]+\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$' CHANGELOG.md || true)"
-if [[ -z "$first_release_heading" ]]; then
-  die "CHANGELOG.md must contain at least one release heading in format: ## [vX.Y.Z] - YYYY-MM-DD"
+first_heading="$(grep -m1 '^## ' CHANGELOG.md || true)"
+release_heading='^## \[(v[0-9]+\.[0-9]+\.[0-9]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$'
+if [[ ! "$first_heading" =~ $release_heading ]]; then
+  die "CHANGELOG.md must start its release sections with ## [vX.Y.Z] - YYYY-MM-DD"
 fi
-if [[ "$first_release_heading" != "## [$version] - "* ]]; then
-  die "CHANGELOG.md top release heading must be ## [$version] - YYYY-MM-DD before release"
+version="${BASH_REMATCH[1]}"
+
+# CI verifies the checked-out release history, including already published tags.
+if [[ "$1" != --ci ]]; then
+  if [[ "$version" != "$1" ]]; then
+    die "CHANGELOG.md top release heading must be ## [$1] - YYYY-MM-DD before release"
+  fi
+  if git rev-parse "$version" >/dev/null 2>&1; then
+    die "tag already exists: $version"
+  fi
 fi
 
 # Keep release-check CI portable on stock GitHub runners.
